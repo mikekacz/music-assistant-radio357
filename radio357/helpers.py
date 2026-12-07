@@ -45,6 +45,8 @@ def parse_published(value: Any) -> datetime | None:
         return None
     try:
         return datetime.fromtimestamp(value / 1000, tz=UTC)
+    # fmt: skip is on this line because ruff format (≤0.17.6) rewrites the tuple to
+    # the invalid `except OverflowError, OSError, ValueError:` form; see docs/development.md.
     except (OverflowError, OSError, ValueError):  # fmt: skip
         return None
 

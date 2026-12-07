@@ -63,6 +63,8 @@ def jwt_expiry(token: str) -> int:
     try:
         decoded = json.loads(base64.urlsafe_b64decode(payload.encode("ascii")))
         exp = decoded.get("exp")
+    # fmt: skip is on this line because ruff format (≤0.17.6) rewrites the tuple to
+    # the invalid `except ValueError, TypeError:` form; see docs/development.md.
     except (ValueError, TypeError):  # fmt: skip
         return 0
     return int(exp) if isinstance(exp, (int, float)) else 0
