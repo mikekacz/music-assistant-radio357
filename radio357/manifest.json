@@ -1,0 +1,17 @@
+{
+  "type": "music",
+  "domain": "radio357",
+  "stage": "experimental",
+  "name": "Radio 357",
+  "description": "Stream the patron podcast episodes of your Radio 357 account.",
+  "codeowners": [
+    "@mikekacz"
+  ],
+  "provides": [
+    "podcast"
+  ],
+  "requirements": [],
+  "multi_instance": true,
+  "documentation": "https://github.com/mikekacz/music-assistant-radio357",
+  "support_url": "https://github.com/mikekacz/music-assistant-radio357/issues"
+}

@@ -1,0 +1,30 @@
+{
+  "config_entries": {
+    "email": {
+      "label": "E-mail",
+      "description": "The address of your Radio 357 account."
+    },
+    "password": {
+      "label": "Password",
+      "description": "Used once to obtain a refresh token. It is never stored by Music Assistant."
+    }
+  },
+  "setup_flow": {
+    "user": {
+      "title": "Sign in to Radio 357",
+      "description": "Music Assistant keeps only a refresh token for this account, never the password."
+    },
+    "signing_in": {
+      "progress_text": "Signing in to Radio 357..."
+    }
+  },
+  "errors": {
+    "invalid_credentials": "Radio 357 rejected that e-mail address and password.",
+    "cannot_connect": "Could not reach Radio 357. Check the network and try again.",
+    "session_expired": "The stored Radio 357 session is no longer valid. Enter the password again.",
+    "credentials_required": "Enter the account e-mail address and password."
+  },
+  "manifest": {
+    "description": "Stream the patron podcast episodes of your Radio 357 account."
+  }
+}
