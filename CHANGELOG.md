@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 — 2026-12-07
+
+- **A non-patron account no longer breaks the library sync.** The favourites endpoint is itself
+  patron-gated (HTTP 403 with an empty body), and the provider treated that as an error, aborted
+  the sync and left the previous account's podcasts in the library. It now returns an empty
+  library for a non-patron, so the sync completes and clears stale items. Three regression tests
+  cover the `/likes` responses.
+
 ## 0.1.0 — 2026-12-07
 
 First working version.

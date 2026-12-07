@@ -175,11 +175,20 @@ class Radio357Api:
         """
         Return the ids of the programmes the account has liked.
 
+        Favourites themselves are patron-gated: the gateway answers `403` with an
+        empty body for a non-patron account. That is "no favourites", not an
+        error, so it is returned as an empty list.
+
         The API sends a bare array of id strings. Accept an object with an `id`
         too, so a small format change is tolerated instead of producing strings
         like "{'id': 44}".
         """
-        data, _ = await self._request("GET", f"{GATEWAY_BASE}/likes?resource=Program", token=token)
+        try:
+            data, _ = await self._request(
+                "GET", f"{GATEWAY_BASE}/likes?resource=Program", token=token
+            )
+        except Radio357AccessError:
+            return []
         if not isinstance(data, list):
             raise Radio357Error("likes answered with an unexpected body")
         ids: list[str] = []

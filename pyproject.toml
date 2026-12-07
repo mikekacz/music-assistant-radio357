@@ -1,6 +1,6 @@
 [project]
 name = "music-assistant-radio357"
-version = "0.1.0"
+version = "0.1.1"
 description = "A Music Assistant provider that streams the patron podcast archive of a Radio 357 account"
 license = "Apache-2.0"
 requires-python = ">=3.14"
