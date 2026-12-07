@@ -8,7 +8,7 @@ not import the server, so they are cheap to cover.
 
 from __future__ import annotations
 
-import datetime
+from datetime import UTC
 
 from radio357.helpers import (
     episode_position,
@@ -64,7 +64,7 @@ def test_published_at_is_milliseconds() -> None:
     """`publishedAt` is a millisecond epoch, returned as aware UTC."""
     value = parse_published(1796364900000)
     assert value is not None
-    assert value.tzinfo == datetime.UTC
+    assert value.tzinfo == UTC
     assert value.year == 2026
 
 

@@ -9,8 +9,8 @@ uses. Nothing is downloaded, cached to disk or redistributed.
 from __future__ import annotations
 
 import asyncio
-import datetime
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from music_assistant_models.enums import (
@@ -101,10 +101,10 @@ def is_active_patron(profile: dict[str, Any]) -> bool:
     if not isinstance(raw_end, str):
         return False
     try:
-        end = datetime.datetime.fromisoformat(raw_end)
+        end = datetime.fromisoformat(raw_end)
     except ValueError:
         return False
-    return end > datetime.datetime.now(datetime.UTC)
+    return end > datetime.now(UTC)
 
 
 class Radio357(MusicProvider):

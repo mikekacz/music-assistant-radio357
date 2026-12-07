@@ -63,7 +63,7 @@ def jwt_expiry(token: str) -> int:
     try:
         decoded = json.loads(base64.urlsafe_b64decode(payload.encode("ascii")))
         exp = decoded.get("exp")
-    except ValueError, TypeError:
+    except (ValueError, TypeError):  # fmt: skip
         return 0
     return int(exp) if isinstance(exp, (int, float)) else 0
 
@@ -74,7 +74,7 @@ def _error_from_body(status: int, body: bytes) -> Radio357Error:
     code: int | None = None
     try:
         parsed = json.loads(body)
-    except ValueError, UnicodeDecodeError:
+    except ValueError:
         parsed = None
     if isinstance(parsed, dict):
         errors = parsed.get("errors")
@@ -135,7 +135,7 @@ class Radio357Api:
                     return None, dict(response.headers)
                 try:
                     return json.loads(body), dict(response.headers)
-                except ValueError, UnicodeDecodeError:
+                except ValueError:
                     return body, dict(response.headers)
         except TimeoutError as err:
             raise Radio357Error(f"{method} {url} timed out") from err

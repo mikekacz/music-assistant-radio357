@@ -6,7 +6,7 @@ Both functions are pure: no server and no network are needed.
 
 from __future__ import annotations
 
-import datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from music_assistant_models.errors import MediaNotFoundError
@@ -16,7 +16,7 @@ from radio357 import is_active_patron, split_episode_id
 
 def test_active_patron_with_a_future_end_date() -> None:
     """A hash and a future end date mean an active subscription."""
-    end = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=30)
+    end = datetime.now(UTC) + timedelta(days=30)
     profile = {"patronIdHash": "abc", "subscriptionEndDate": end.isoformat()}
     assert is_active_patron(profile)
 

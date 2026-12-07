@@ -7,7 +7,7 @@ without the server installed. The provider converts the results into MA models.
 
 from __future__ import annotations
 
-import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 PAGE_SIZE = 250
@@ -39,13 +39,13 @@ def episode_title(item: dict[str, Any]) -> str:
     return subtitle or title or "Untitled episode"
 
 
-def parse_published(value: Any) -> datetime.datetime | None:
+def parse_published(value: Any) -> datetime | None:
     """Convert the API's millisecond timestamp to an aware UTC datetime."""
     if not isinstance(value, (int, float)) or value <= 0:
         return None
     try:
-        return datetime.datetime.fromtimestamp(value / 1000, tz=datetime.UTC)
-    except OverflowError, OSError, ValueError:
+        return datetime.fromtimestamp(value / 1000, tz=UTC)
+    except (OverflowError, OSError, ValueError):  # fmt: skip
         return None
 
 
