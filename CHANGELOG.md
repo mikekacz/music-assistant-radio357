@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.2 — 2026-12-09
+
+- **Two new browse folders built from Music Assistant's own playlog.** Radio 357 keeps
+  listening progress in the browser and exposes no history endpoint, so the folders use the
+  progress Music Assistant records locally. *In progress* groups the unfinished episodes by
+  programme — one folder per programme, named `Name — N in progress` — and opens into that
+  programme's unfinished episodes; *Recently played* is the flat listening log, finished
+  episodes included. Both show the user's resume position, so a half-heard episode shows
+  where it stopped.
+- **A Folder size setting** (25 by default, 0 for everything, up to 500) controls how many
+  programmes *In progress* lists and how many episodes *Recently played* shows. Progress
+  made on radio357.pl is not visible; only playback through Music Assistant counts.
+- **The provider now shows Radio 357's own logo.** The generated placeholder icon was replaced
+  with the station's sygnet — the disc with three rings — taken unchanged from the logo on
+  radio357.pl. The icon ships with the provider, so a redesign of the site cannot break it.
+
 ## 0.1.1 — 2026-12-07
 
 - **A non-patron account no longer breaks the library sync.** The favourites endpoint is itself
