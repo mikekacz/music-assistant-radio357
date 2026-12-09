@@ -48,3 +48,46 @@ docker run --rm -v "$PWD":/src -w /src --entrypoint sh ghcr.io/music-assistant/s
 ```
 
 `scripts/run.sh` starts a dev server that loads this folder, for manual testing.
+
+## Probing the live API
+
+`scripts/r357.py` is the stdlib-only, read-only client that mapped the API in
+`docs/research-notes.md`. It logs in with your own account, keeps the refresh
+token in a private state file and never stores the password:
+
+```sh
+python3 scripts/r357.py login          # read credentials, save tokens, print account state
+python3 scripts/r357.py account        # refresh if needed, GET /account
+python3 scripts/r357.py likes          # the nine liked programmes with episode counts
+python3 scripts/r357.py catalog --access patron --limit 20
+python3 scripts/r357.py probe          # status of the known endpoints
+python3 scripts/r357.py url 636354     # resolve a gated episode without downloading it
+python3 scripts/r357.py cookie-jar /tmp/r357-cookies.txt   # Netscape jar for curl/yt-dlp
+python3 scripts/r357.py logout         # delete the local session
+```
+
+Credentials come from `~/.config/radio357/credentials` (mode `600`, template in
+`scripts/credentials.example`) or from `R357_EMAIL` / `R357_PASSWORD`. Session
+state lives in `~/.local/state/radio357/session.json` (mode `600`) and holds only
+the tokens; output redacts the e-mail and never prints a token.
+
+Run it after any Radio 357 redesign — it is the fastest way to see which of the
+endpoints in `docs/api-and-fragility.md` still answer. Tests for the local logic
+(parsing, token expiry, redaction, file modes) are in `tests/test_r357.py`.
+
+If Cloudflare challenges the login, do not retry: sign in through the browser at
+`https://konto.radio357.pl/logowanie`, copy the `token` and `refresh_token`
+cookies for `.radio357.pl`, and seed the session without sending the password:
+
+```sh
+python3 scripts/r357.py seed --access-token-file F --refresh-token-file F2
+```
+
+### Ground rules
+
+- Only an account you own. No credential sharing, no scraping other users' data.
+- Personal, read-only exploration; do not republish catalogue content or use this
+  to bypass the paywall for anyone else.
+- Keep the request rate low (the client sleeps between probe calls) and check
+  Radio 357's terms before automating anything beyond a handful of requests.
+- The password never goes into this repository, a shell history or a chat message.

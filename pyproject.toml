@@ -112,10 +112,12 @@ ignore = [
 convention = "pep257"
 
 [tool.ruff.lint.per-file-ignores]
-# command line scripts
-"scripts/**" = ["INP001", "T201"]
-# tests reach into the provider's internals to keep the fakes small
-"tests/**" = ["SLF001", "PLR2004"]
+# command line scripts; the probe only ever opens its own https endpoints, so
+# bandit's urlopen scheme audit is noise here
+"scripts/**" = ["INP001", "T201", "S310"]
+# tests reach into the provider's internals to keep the fakes small, and the
+# probe tests build sessions from obviously fake tokens
+"tests/**" = ["SLF001", "PLR2004", "S105", "S106"]
 
 [tool.ruff.lint.flake8-pytest-style]
 fixture-parentheses = false

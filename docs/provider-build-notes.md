@@ -1,0 +1,164 @@
+# Radio 357 provider for Music Assistant
+
+A read-only Music Assistant provider that exposes the programmes a Radio 357
+patron has **liked** as podcasts and streams their episodes on demand.
+
+Status 2026-12-06: the provider is **deployed in the local Music Assistant**
+as a built-in test copy and verified end to end (library sync, browse, playback).
+It is not in the community catalog. The source lives at
+`https://github.com/mikekacz/music-assistant-radio357`; **tip 0.1.0 released
+2026-12-07** (`v0.1.0`, not yet listed in the community catalog — the catalog
+indexes releases on its next 06:17 CET run).
+
+## What it does
+
+| MA concept | Radio 357 resource |
+| :-- | :-- |
+| `Podcast` | programme (`/content/v1/programs/{id}`) |
+| `PodcastEpisode` | episode (`/content/v1/programs/{id}/podcasts`) |
+| library | liked programmes (`/likes?resource=Program`) |
+| stream | resolved lazily per play (`/content/podcast/{id}/url`) |
+| like / unlike | `POST` / `DELETE` `/likes` (`LIBRARY_PODCASTS_EDIT`) |
+| browse | root → Liked programmes / All programmes / episodes |
+
+The browse root has exactly three folders: **Liked programmes**, **All
+programmes** (the 472-programme collection endpoint) and **New episodes**
+(the newest 250 episodes across all programmes). Opening a programme lists its
+episodes.
+
+Nothing is stored: no audio, no resolved URLs, no playback history. Episode
+listings are cached in memory by MA's cache for 15 minutes; programme metadata
+for an hour; the liked-programme id list for 5 minutes.
+
+## Files
+
+```text
+radio357/
+  __init__.py     provider class, setup(), conversions, token handling
+  api.py          async aiohttp client (auth, likes, programmes, episodes, URL)
+  helpers.py      pure functions: positions, titles, timestamps, HLS, tile parsing
+  setup_flow.py   sign-in form; exchanges the password for a refresh token
+  manifest.json   domain radio357, provides ["podcast"], stage experimental
+  strings.json    labels for the setup form and error messages
+  icon.svg
+provider/merge_strings.py   merges strings.json into a built-in image (test only)
+```
+
+## Credentials
+
+The password is used **once** during setup and never stored:
+
+1. The form asks for the e-mail and password.
+2. The flow posts `/auth/login` and receives an access token (30 h JWT) plus an
+   opaque refresh token.
+3. Only `email` and `refresh_token` go into `setup_data`. MA encrypts strings in
+   `setup_data` with the server key and never returns them over the API.
+4. At every start the provider refreshes the pair, uses the new access token and
+   persists the rotated refresh token with `_update_setup_data(..., immediate=True)`.
+
+If Radio 357 ever revokes the refresh token, MA marks the provider as requiring
+authentication and the user signs in again; the password is not kept around to
+retry silently.
+
+Measured token facts (2026-12-06): access token 30 h, refresh rotates both
+values, old refresh tokens stay usable, a second login does not revoke the
+first, and there is no logout/revoke endpoint.
+
+## Streaming
+
+The gateway returns one of two backends per episode:
+
+- `api.spreaker.com/.../download.mp3?key=...` → `StreamType.HTTP`,
+  `ContentType.MP3`, MP3 128 kbps 44.1 kHz stereo.
+- `https://radio357.s3.eu-central-1.amazonaws.com/stream/<uuid>.m3u8` →
+  `StreamType.HLS`, `ContentType.AAC`, AAC 48 kHz stereo ~98 kbps. The playlist
+  is public once resolved; no further auth headers are needed.
+
+`get_stream_details` decides by URL and only runs when the episode is played.
+
+## Episode positions
+
+The API lists episodes newest first. Music Assistant wants `position` ordered
+oldest → newest, so the provider computes `total - (page * page_size + index)`.
+For 302 episodes that yields 302 for the newest and 1 for the oldest, across
+pages.
+
+## Installing in Music Assistant
+
+The provider is published at `github.com/mikekacz/music-assistant-radio357` and
+released (0.1.0, then 0.1.1), and the community catalog lists it as `radio357`.
+The supported route is the Marketplace:
+
+1. **Settings → Providers → Add → Radio 357** from the community catalog, or
+   `POST /api {"command":"community_catalog/install","args":{"domain":"radio357"}}`.
+   The catalog loads `strings.json` itself, so no `translations/en.json` merge is
+   needed and recreating the container discards nothing.
+2. Enter the account e-mail and password in the setup form. The password is used
+   once; only the refresh token is stored, encrypted with the server key.
+3. The library syncs the nine liked programmes; episodes load when a programme is
+   opened. Browse paths are `radio357--<id>://liked`, `://all` and `://latest`.
+
+Upgrading is `community_catalog/update` with `{"domain":"radio357"}`, or a release
+picked up by the catalog's 06:17 CET run.
+
+### Historical: built-in test copy
+
+Before the repository existed the provider was validated by copying it into the
+server image and importing it, without registering an instance:
+
+```sh
+docker cp radio357 music-assistant-server:/app/venv/lib/python3.14/site-packages/music_assistant/providers/radio357
+docker exec music-assistant-server python -c \
+  'import music_assistant.providers.radio357 as p; print(sorted(f.value for f in p.SUPPORTED_FEATURES))'
+docker exec music-assistant-server \
+  rm -rf /app/venv/lib/python3.14/site-packages/music_assistant/providers/radio357
+```
+
+That route also needed the labels merged into the image's
+`translations/en.json`, because built-in providers do not read `strings.json`.
+Both the copy and the merge are discarded whenever the container is recreated,
+which is why the catalog install replaced it. The merge helper lived only in the
+research tree and is not part of this repository.
+
+## Deployed instance (vault202, first 2026-12-06, catalog install 2026-12-08)
+
+| Item | Value |
+| :-- | :-- |
+| MA instance | `radio357--A2GHjVcv` (provider name "Radio 357"); the id survived the catalog install because the installer reuses the enabled config entry by domain |
+| Install type | **community catalog, `radio357` 0.1.1**, in `/docker/music-assistant-server/data/community_providers/radio357` |
+| Strings | the package's own `strings.json`; no `translations/en.json` merge |
+| Credentials | `setup_data.email` + `setup_data.refresh_token`, encrypted with the server key |
+| Library | 9 liked programmes synced |
+| Verified | 302 episodes for `Lista Piosenek 357`, positions 302→1; a patron episode played on "Office" at volume 0 with elapsed time advancing |
+| Browse | provider root → 3 folders; "Liked" → 9 podcasts; "All" → 472; "New episodes" → 250; a programme → episodes |
+
+A catalog install lives in `/data/community_providers`, which is a volume, so
+**recreating the container keeps it** — unlike the earlier built-in copy. Upgrade
+with `community_catalog/update`; rollback is reinstalling a previous version from
+the catalog, or deleting the provider in the UI, which removes the config entry
+while leaving the folder in place.
+
+Rollback for the old built-in copy: `docker exec music-assistant-server rm -rf
+/app/venv/lib/python3.14/site-packages/music_assistant/providers/radio357`,
+remove the `radio357--…` entry from `/docker/music-assistant-server/data/settings.json`
+(backup `/tmp/opencode/settings.json.before-radio357`), restore
+`/tmp/opencode/en.json.before-radio357`, restart.
+
+## Known limits
+
+- **No server-side playback history.** Radio 357 keeps history and resume points
+  in browser `localStorage`; MA's own progress tracking is the only one.
+- **Patron tier needed for most of the archive.** Episodes the account may not
+  open raise `MediaNotFoundError` with a clear message instead of failing the
+  stream silently.
+- **No search.** The public search is a Meilisearch index the site uses; the
+  provider exposes the like list and the programme directory only.
+  `ProviderFeature.SEARCH` is deliberately not advertised.
+- **"All programmes" and "New episodes" depend on collection endpoints** that
+  are not documented. If either changes shape, that folder logs a warning and
+  comes back empty while the liked-programme library keeps working.
+- **Episode listings are complete per programme.** Big programmes mean several
+  250-item pages (1443 episodes = 6 pages), fetched lazily and cached.
+- **Terms.** Personal, read-only, stream-on-demand, no redistribution — the
+  shape the 2026-09-17 *regulamin* allows; commercial copying is explicitly
+  prohibited.
