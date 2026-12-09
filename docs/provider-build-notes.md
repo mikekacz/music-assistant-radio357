@@ -41,8 +41,20 @@ radio357/
   setup_flow.py   sign-in form; exchanges the password for a refresh token
   manifest.json   domain radio357, provides ["podcast"], stage experimental
   strings.json    labels for the setup form and error messages
-  icon.svg
+  icon.svg        Radio 357's own sygnet (see Icon)
 ```
+
+## Icon
+
+`icon.svg` is the station's sygnet — the disc with three rings — copied unchanged
+from its logo at
+`https://radio357.pl/wp-content/uploads/2022/04/radio357-logo.svg` (uploaded
+2022-04; the site header renders the same artwork inline). Only the `sygnet`
+group is kept and the root `viewBox` is narrowed to it, so it stays square and
+legible in MA's small provider tile; the "RADIO 357" wordmark is unreadable at
+that size. The file is committed rather than hot-linked, so a site redesign
+cannot break the icon; if it ever needs refreshing, take the sygnet group from
+that URL again.
 
 ## Credentials
 
