@@ -7,10 +7,14 @@ without the server installed. The provider converts the results into MA models.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
 PAGE_SIZE = 250
+
+IN_PROGRESS_FOLDER = "in-progress"
+RECENTLY_PLAYED_FOLDER = "recently-played"
 
 
 def page_count(total: int, page_size: int = PAGE_SIZE) -> int:
@@ -59,3 +63,42 @@ def is_hls(url: str) -> bool:
 def access_label(item: dict[str, Any]) -> str:
     """Return the episode's access tier as the API reports it."""
     return str(item.get("access") or "unknown")
+
+
+def group_episode_ids(episode_ids: Sequence[str]) -> list[tuple[str, list[str]]]:
+    """
+    Group `<programme>:<episode>` ids by programme, keeping the given order.
+
+    Music Assistant's playlog lists the most recently played episode first, so the
+    resulting programmes are ordered by their most recent listening and each programme's
+    episodes keep the same newest-first order. Ids that are not of that shape are dropped.
+
+    :param episode_ids: Episode ids as the playlog reports them.
+    """
+    grouped: dict[str, list[str]] = {}
+    for item_id in episode_ids:
+        program_id, _, episode_id = item_id.partition(":")
+        if not program_id or not episode_id:
+            continue
+        grouped.setdefault(program_id, []).append(item_id)
+    return list(grouped.items())
+
+
+def in_progress_label(programme: str, count: int) -> str:
+    """
+    Return the folder name for a programme with `count` unfinished episodes.
+
+    :param programme: The programme's name.
+    :param count: How many of its episodes are in progress.
+    """
+    return f"{programme} — {count} in progress"
+
+
+def apply_browse_limit[T](items: Sequence[T], limit: int) -> list[T]:
+    """
+    Return at most `limit` items, all of them when the limit is 0 or negative.
+
+    :param items: The items to cap.
+    :param limit: The configured folder size; 0 means everything.
+    """
+    return list(items) if limit <= 0 else list(items[:limit])

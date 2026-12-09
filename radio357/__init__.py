@@ -13,7 +13,9 @@ from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, TypeVar
 
+from music_assistant_models.config_entries import ConfigEntry
 from music_assistant_models.enums import (
+    ConfigEntryType,
     ContentType,
     ImageType,
     MediaType,
@@ -51,15 +53,20 @@ from .api import (
     token_is_fresh,
 )
 from .helpers import (
+    IN_PROGRESS_FOLDER,
+    RECENTLY_PLAYED_FOLDER,
+    apply_browse_limit,
     episode_position,
     episode_title,
+    group_episode_ids,
+    in_progress_label,
     is_hls,
     page_count,
     parse_published,
 )
 
 if TYPE_CHECKING:
-    from music_assistant_models.config_entries import ConfigEntry, ProviderConfig
+    from music_assistant_models.config_entries import ProviderConfig
     from music_assistant_models.provider import ProviderManifest
 
     from music_assistant.mass import MusicAssistant
@@ -70,6 +77,11 @@ T = TypeVar("T")
 CONF_EMAIL = "email"
 CONF_PASSWORD = "password"  # noqa: S105
 CONF_REFRESH_TOKEN = "refresh_token"  # noqa: S105
+CONF_BROWSE_LIMIT = "browse_limit"
+
+# the In progress and Recently played folders show this many entries unless configured
+DEFAULT_BROWSE_LIMIT = 25
+MAX_BROWSE_LIMIT = 500
 
 SUPPORTED_FEATURES = {
     ProviderFeature.BROWSE,
@@ -110,6 +122,9 @@ def is_active_patron(profile: dict[str, Any]) -> bool:
 class Radio357(MusicProvider):
     """Music Assistant provider for a Radio 357 account's podcast library."""
 
+    # set once the missing playlog commands have been reported, so browsing stays quiet
+    _playlog_warned = False
+
     async def handle_async_init(self) -> None:
         """Load the stored refresh token and prove the account still works."""
         self._api = Radio357Api(self.mass, self.logger)
@@ -125,18 +140,43 @@ class Radio357(MusicProvider):
         self.logger.info("Radio 357 account ready (patron: %s)", "yes" if self._is_patron else "no")
 
     async def get_config_entries(self) -> tuple[ConfigEntry, ...]:
-        """Return no runtime options: everything is collected by the setup flow."""
-        return ()
+        """Return the one runtime option: how many entries the playlog folders show."""
+        return (
+            ConfigEntry(
+                key=CONF_BROWSE_LIMIT,
+                type=ConfigEntryType.INTEGER,
+                default_value=DEFAULT_BROWSE_LIMIT,
+                range=(0, MAX_BROWSE_LIMIT),
+                translation_key="browse_limit",
+            ),
+        )
+
+    def _browse_limit(self) -> int:
+        """Return the configured folder size, 0 for everything, within the allowed range."""
+        raw = self.config.get_value(CONF_BROWSE_LIMIT, DEFAULT_BROWSE_LIMIT)
+        if not isinstance(raw, (int, float)) or isinstance(raw, bool):
+            return DEFAULT_BROWSE_LIMIT
+        return max(0, min(int(raw), MAX_BROWSE_LIMIT))
 
     # ------------------------------------------------------------------ #
     # browse
     # ------------------------------------------------------------------ #
 
-    async def browse(self, path: str) -> Sequence[MediaItemType | BrowseFolder]:
-        """Browse liked programmes, all programmes and the newest episodes."""
+    async def browse(self, path: str) -> Sequence[MediaItemType | ItemMapping | BrowseFolder]:
+        """Browse the playlog folders, liked programmes, all programmes and new episodes."""
         item_path = path.split("://", 1)[1] if "://" in path else path
         if not item_path:
             return [
+                BrowseFolder(
+                    item_id=IN_PROGRESS_FOLDER,
+                    provider=self.instance_id,
+                    name="In progress",
+                ),
+                BrowseFolder(
+                    item_id=RECENTLY_PLAYED_FOLDER,
+                    provider=self.instance_id,
+                    name="Recently played",
+                ),
                 BrowseFolder(
                     item_id="liked",
                     provider=self.instance_id,
@@ -153,19 +193,135 @@ class Radio357(MusicProvider):
                     name="New episodes",
                 ),
             ]
-        if item_path == "liked":
-            return [podcast async for podcast in self.get_library_podcasts()]
-        if item_path == "all":
+        return await self._browse_folder(item_path)
+
+    async def _browse_folder(self, item_path: str) -> Sequence[MediaItemType | BrowseFolder]:
+        """Return the contents of one folder below the provider root."""
+        if item_path.startswith(f"{IN_PROGRESS_FOLDER}/"):
+            return await self._in_progress_episodes(item_path.rsplit("/", 1)[-1])
+        folders: dict[str, Callable[[], Awaitable[list[Any]]]] = {
+            IN_PROGRESS_FOLDER: self._in_progress_programmes,
+            RECENTLY_PLAYED_FOLDER: self._recently_played,
+            "liked": self._liked_programmes,
+            "all": self._all_programmes,
+            "latest": self._latest_episodes,
+        }
+        if handler := folders.get(item_path):
+            return await handler()
+        return [
+            episode async for episode in self.get_podcast_episodes(item_path.rsplit("/", 1)[-1])
+        ]
+
+    async def _liked_programmes(self) -> list[Podcast]:
+        """Return the programmes the account has liked."""
+        return [podcast async for podcast in self.get_library_podcasts()]
+
+    async def _all_programmes(self) -> list[Podcast]:
+        """Return the full programme directory."""
+        try:
+            programs = await self._all_programs()
+        except ProviderUnavailableError as err:
+            self.logger.warning("Could not list all programmes: %s", err)
+            return []
+        return [self._to_podcast(program) for program in programs]
+
+    # ------------------------------------------------------------------ #
+    # the playlog folders
+    # ------------------------------------------------------------------ #
+
+    def _playlog_supported(self) -> bool:
+        """Return whether this Music Assistant version offers the playlog commands."""
+        missing = not (
+            hasattr(self.mass.music, "in_progress_items")
+            and hasattr(self.mass.music, "recently_played")
+            and hasattr(self.mass.music.podcasts, "episode")
+        )
+        if missing and not self._playlog_warned:
+            self._playlog_warned = True
+            self.logger.warning(
+                "This Music Assistant version cannot read the playlog; "
+                "the In progress and Recently played folders stay empty"
+            )
+        return not missing
+
+    async def _in_progress_programmes(self) -> list[BrowseFolder]:
+        """Return one folder per programme with unfinished episodes, newest listening first."""
+        if not self._playlog_supported():
+            return []
+        mappings = await self.mass.music.in_progress_items(limit=0, providers=[self.instance_id])
+        grouped = group_episode_ids([mapping.item_id for mapping in mappings])
+        folders: list[BrowseFolder] = []
+        for program_id, episode_ids in apply_browse_limit(grouped, self._browse_limit()):
             try:
-                programs = await self._all_programs()
-            except ProviderUnavailableError as err:
-                self.logger.warning("Could not list all programmes: %s", err)
-                return []
-            return [self._to_podcast(program) for program in programs]
-        if item_path == "latest":
-            return await self._latest_episodes()
-        program_id = item_path.rsplit("/", 1)[-1]
-        return [episode async for episode in self.get_podcast_episodes(program_id)]
+                program = await self._program(program_id)
+            except (Radio357Error, MediaNotFoundError) as err:
+                self.logger.debug("Skipping in-progress programme %s: %s", program_id, err)
+                continue
+            image = program.get("image")
+            folders.append(
+                BrowseFolder(
+                    item_id=f"{IN_PROGRESS_FOLDER}/{program_id}",
+                    provider=self.instance_id,
+                    name=in_progress_label(
+                        str(program.get("name") or "Untitled programme"), len(episode_ids)
+                    ),
+                    image=(
+                        MediaItemImage(
+                            type=ImageType.THUMB,
+                            path=image,
+                            provider=self.instance_id,
+                            remotely_accessible=True,
+                        )
+                        if isinstance(image, str) and image
+                        else None
+                    ),
+                )
+            )
+        return folders
+
+    async def _in_progress_episodes(self, program_id: str) -> list[PodcastEpisode]:
+        """Return one programme's unfinished episodes, newest first."""
+        if not self._playlog_supported():
+            return []
+        mappings = await self.mass.music.in_progress_items(limit=0, providers=[self.instance_id])
+        item_ids = [
+            mapping.item_id for mapping in mappings if mapping.item_id.startswith(f"{program_id}:")
+        ]
+        return await self._episodes_from_playlog(item_ids)
+
+    async def _recently_played(self) -> list[PodcastEpisode]:
+        """Return the episodes the user played last, finished ones included, newest first."""
+        if not self._playlog_supported():
+            return []
+        mappings = await self.mass.music.recently_played(
+            limit=self._browse_limit(),
+            media_types=[MediaType.PODCAST_EPISODE],
+            fully_played_only=False,
+            providers=[self.instance_id],
+        )
+        return await self._episodes_from_playlog([mapping.item_id for mapping in mappings])
+
+    async def _episodes_from_playlog(self, item_ids: Sequence[str]) -> list[PodcastEpisode]:
+        """
+        Turn playlog entries into episodes carrying the user's resume position.
+
+        The controller fills in the resume position and duration, so a half-heard episode
+        shows where it stopped. An episode withdrawn upstream is skipped, not fatal.
+
+        :param item_ids: Episode ids from the playlog, in the order to return them.
+        """
+        semaphore = asyncio.Semaphore(5)
+
+        async def _episode(item_id: str) -> PodcastEpisode | None:
+            async with semaphore:
+                try:
+                    return await self.mass.music.podcasts.episode(item_id, self.instance_id)
+                except (MediaNotFoundError, ProviderUnavailableError) as err:  # fmt: skip
+                    self.logger.debug("Skipping playlog episode %s: %s", item_id, err)
+                    return None
+
+        resolved = await asyncio.gather(*(_episode(item_id) for item_id in item_ids))
+        return [episode for episode in resolved if episode is not None]
 
     # ------------------------------------------------------------------ #
     # library

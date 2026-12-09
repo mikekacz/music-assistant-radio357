@@ -7,6 +7,10 @@
     "password": {
       "label": "Password",
       "description": "Used once to obtain a refresh token. It is never stored by Music Assistant."
+    },
+    "browse_limit": {
+      "label": "Folder size",
+      "description": "How many programmes the In progress folder lists and how many episodes Recently played shows. 0 lists everything."
     }
   },
   "setup_flow": {

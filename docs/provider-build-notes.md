@@ -20,16 +20,25 @@ provider was built; `docs/api-and-fragility.md` is the reference to keep beside
 | library | liked programmes (`/likes?resource=Program`) |
 | stream | resolved lazily per play (`/content/podcast/{id}/url`) |
 | like / unlike | `POST` / `DELETE` `/likes` (`LIBRARY_PODCASTS_EDIT`) |
-| browse | root → Liked programmes / All programmes / episodes |
+| browse | root → In progress / Recently played / Liked programmes / All programmes / New episodes |
 
-The browse root has exactly three folders: **Liked programmes**, **All
-programmes** (the 472-programme collection endpoint) and **New episodes**
-(the newest 250 episodes across all programmes). Opening a programme lists its
-episodes.
+The browse root has five folders. **In progress** and **Recently played** come
+from Music Assistant's own playlog, not from Radio 357: the station keeps listening
+progress in the browser's `localStorage` and has no history endpoint (re-checked
+2026-12-09). **In progress** groups the unfinished episodes by programme, one
+folder per programme, labelled `Name — N in progress`, and opens into that
+programme's unfinished episodes; **Recently played** is the flat listening log,
+finished episodes included. Both show the configured number of entries
+(*Folder size*, 25 by default, 0 for everything) and carry the user's resume
+position, so a half-heard episode shows where it stopped. **Liked programmes**,
+**All programmes** (the 472-programme collection endpoint) and **New episodes**
+(the newest 250 episodes across all programmes) are unchanged; opening a
+programme lists its episodes.
 
 Nothing is stored: no audio, no resolved URLs, no playback history. Episode
 listings are cached in memory by MA's cache for 15 minutes; programme metadata
-for an hour; the liked-programme id list for 5 minutes.
+for an hour; the liked-programme id list for 5 minutes. The playlog folders are
+rebuilt on every browse, so a new position shows up immediately.
 
 ## Files
 
@@ -108,7 +117,8 @@ The supported route is the Marketplace:
 2. Enter the account e-mail and password in the setup form. The password is used
    once; only the refresh token is stored, encrypted with the server key.
 3. The library syncs the nine liked programmes; episodes load when a programme is
-   opened. Browse paths are `radio357--<id>://liked`, `://all` and `://latest`.
+   opened. Browse paths are `radio357--<id>://in-progress`, `://in-progress/<programme>`,
+   `://recently-played`, `://liked`, `://all` and `://latest`.
 
 Upgrading is `community_catalog/update` with `{"domain":"radio357"}`, or a release
 picked up by the catalog's 06:17 CET run.
@@ -142,7 +152,7 @@ research tree and is not part of this repository.
 | Credentials | `setup_data.email` + `setup_data.refresh_token`, encrypted with the server key |
 | Library | 9 liked programmes synced |
 | Verified | 302 episodes for `Lista Piosenek 357`, positions 302→1; a patron episode played on "Office" at volume 0 with elapsed time advancing |
-| Browse | provider root → 3 folders; "Liked" → 9 podcasts; "All" → 472; "New episodes" → 250; a programme → episodes |
+| Browse | provider root → 5 folders; "Liked" → 9 podcasts; "All" → 472; "New episodes" → 250; a programme → episodes; "In progress" and "Recently played" come from MA's playlog (3 episodes in progress on 2026-12-09) |
 
 A catalog install lives in `/data/community_providers`, which is a volume, so
 **recreating the container keeps it** — unlike the earlier built-in copy. Upgrade
@@ -159,7 +169,14 @@ remove the `radio357--…` entry from `/docker/music-assistant-server/data/setti
 ## Known limits
 
 - **No server-side playback history.** Radio 357 keeps history and resume points
-  in browser `localStorage`; MA's own progress tracking is the only one.
+  in browser `localStorage` (re-checked 2026-12-09: `/history`, `/playback`,
+  `/listened` and friends still 404, and the player's `playback50` callback is
+  analytics only), so **In progress** and **Recently played** show only what was
+  played through Music Assistant. Listening on the website does not appear.
+- **The playlog folders are per user and server-side state.** They call
+  `music/in_progress_items` and `music/recently_played` (present since stable
+  2.10.15); a server without them logs one warning and leaves both folders empty
+  instead of failing the browse.
 - **Patron tier needed for most of the archive.** Episodes the account may not
   open raise `MediaNotFoundError` with a clear message instead of failing the
   stream silently.

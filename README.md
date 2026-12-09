@@ -71,8 +71,10 @@ provider folder.
 
 The setup form asks for the account's **e-mail address and password** once. The provider
 exchanges them for tokens, keeps only the **refresh token** (encrypted by Music Assistant
-with the server key, never returned by the API) and discards the password. There is no
-runtime option: everything else is data.
+with the server key, never returned by the API) and discards the password.
+
+The one runtime option is **Folder size** (25 by default, 0 for everything): how many
+programmes *In progress* lists and how many episodes *Recently played* shows.
 
 If Radio 357 revokes the refresh token, Music Assistant marks the provider as needing
 authentication and the form asks for the password again. Nothing else is stored on disk.
@@ -82,10 +84,17 @@ authentication and the form asks for the password again. Nothing else is stored 
 | Place in Music Assistant | Content |
 | :-- | :-- |
 | **Podcasts** library | every programme the account has **liked** |
+| Provider browse → **In progress** | one folder per programme you have not finished, named `Name — N in progress`, opening into those episodes |
+| Provider browse → **Recently played** | what you played last, finished episodes included |
 | Provider browse → **Liked programmes** | the same list, for browsing |
 | Provider browse → **All programmes** | the full directory (472 programmes), each with its episodes |
 | Provider browse → **New episodes** | the newest 250 episodes across all programmes |
 | Like / unlike | writes back to the Radio 357 account's favourites |
+
+*In progress* and *Recently played* are built from **Music Assistant's own playlog**:
+Radio 357 keeps listening progress in the browser and has no history endpoint, so only
+what you played through Music Assistant appears there. Both folders carry your resume
+position, so an episode you stopped halfway shows where it stopped.
 
 Episodes are ordered oldest to newest inside a programme, so a show plays in the order
 Music Assistant expects. Episode metadata (title, description, cover, release date,
@@ -118,6 +127,7 @@ refresh token and persists the new one immediately, so a restart never needs the
 | The provider shows "sign in again" | the refresh token was revoked; enter the password again |
 | A programme has no episodes | the programme is feed-only or the API changed its listing shape; check the log |
 | "New episodes" is empty | the catalogue request failed; see the server log for `radio357` |
+| "In progress" is empty | nothing was started in Music Assistant yet; progress made on the website is not visible, and a started episode of an unliked programme drops off after a week |
 | An episode says it is not available to this account | the episode is patron-gated and the account's subscription is not active |
 | The browse folder disappears after a container update | a hand-copied provider was lost; rebuild from the image or the catalog |
 
@@ -130,8 +140,8 @@ changes something.
 - The password is used once at setup and never stored.
 - The refresh token and e-mail live in Music Assistant's encrypted `setup_data`, which is
   never sent to clients and never leaves your server.
-- No listening data is collected by this provider; Music Assistant keeps its own resume
-  positions locally.
+- No listening data is collected or sent anywhere by this provider. *In progress* and
+  *Recently played* read the playlog Music Assistant already keeps on your server.
 - Requests go to Radio 357 and to the media CDNs it names (Spreaker, Amazon S3) — the same
   hosts the web player uses.
 

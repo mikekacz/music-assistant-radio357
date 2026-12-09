@@ -29,7 +29,7 @@ sign in again — rather than pretending the data is current.
 | Episode item fields: `title` = programme name, `subTitle` = episode title, `duration` in seconds, `publishedAt` in **milliseconds** | live | wrong labels only, not a hard failure |
 | Stream resolution `GET gateway.r357.eu/api/content/podcast/{id}/url` → `{url}`; the backend is **per episode**, either a Spreaker MP3 (128 kbps) or an S3 HLS playlist (AAC ~98 kbps) | measured across tiers | HTTP errors map to unavailable/not-entitled |
 | The resolved HLS URL needs no further authentication | live | HLS playback fails in the player |
-| No playback-history endpoints; resume positions live in the browser's `localStorage` | `/history`, `/playback`, `/listened`, `/subscriptions`, `/follows` → 404 | Music Assistant keeps its own progress |
+| No playback-history endpoints; resume positions live in the browser's `localStorage` | `/history`, `/playback`, `/listened`, `/subscriptions`, `/follows` → 404 (re-checked 2026-12-09) | the *In progress* / *Recently played* folders read Music Assistant's own playlog |
 | No personal RSS/feed exists | catalogue shape, programme pages, bundle | none: the provider resolves per play |
 
 ## Details that are easy to get wrong again
