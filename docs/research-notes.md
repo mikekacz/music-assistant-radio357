@@ -509,8 +509,9 @@ through a bind mount (extra volume, and the server would not own the file).
 - the HTTP client ran against the live account: refresh, `/account`, the nine
   likes, a programme, a 250-item page, one episode and a resolved MP3 URL.
 
-Not done: enabling the instance in the live server. `PROVIDER.md` has the test
-copy recipe and the `en.json` merge that a built-in provider needs.
+Not done at the time: enabling the instance in the live server. It is now installed
+from the community catalog; `docs/provider-build-notes.md` records both that route
+and the older built-in test-copy recipe it replaced.
 
 ### Token semantics (final measurements)
 

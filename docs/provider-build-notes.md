@@ -3,12 +3,13 @@
 A read-only Music Assistant provider that exposes the programmes a Radio 357
 patron has **liked** as podcasts and streams their episodes on demand.
 
-Status 2026-12-06: the provider is **deployed in the local Music Assistant**
-as a built-in test copy and verified end to end (library sync, browse, playback).
-It is not in the community catalog. The source lives at
-`https://github.com/mikekacz/music-assistant-radio357`; **tip 0.1.0 released
-2026-12-07** (`v0.1.0`, not yet listed in the community catalog — the catalog
-indexes releases on its next 06:17 CET run).
+Status 2026-12-09: **released as 0.1.1 and installed from the community catalog**
+into the local Music Assistant (`radio357`, `verified: true`), where library sync,
+browse and playback are confirmed. The source is
+`https://github.com/mikekacz/music-assistant-radio357`; the catalog lists 0.1.1
+and picks up new releases on its 06:17 CET run. This document describes how the
+provider was built; `docs/api-and-fragility.md` is the reference to keep beside
+`api.py`.
 
 ## What it does
 
@@ -41,7 +42,6 @@ radio357/
   manifest.json   domain radio357, provides ["podcast"], stage experimental
   strings.json    labels for the setup form and error messages
   icon.svg
-provider/merge_strings.py   merges strings.json into a built-in image (test only)
 ```
 
 ## Credentials

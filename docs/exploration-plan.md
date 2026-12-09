@@ -8,7 +8,12 @@ stop at any stop condition.
 **Status 2026-12-06:** phases 0–5 done against a real patron account; phase 6
 chose a **read-only Music Assistant provider** (stream on demand, no storage).
 The provider package is written and validated inside the MA container but not yet
-enabled in the live server. Details in `NOTES.md` and `PROVIDER.md`.
+enabled in the live server. Details in `docs/research-notes.md` and
+`docs/provider-build-notes.md`.
+
+> **Historical record.** This is the plan as it was worked, kept for the
+> reasoning and the stop conditions. The outcome is in
+> `docs/provider-build-notes.md`; the provider is published and released.
 
 ## Phase 0 — decisions and prerequisites
 
@@ -22,7 +27,7 @@ enabled in the live server. Details in `NOTES.md` and `PROVIDER.md`.
       Automation/API use is not mentioned; personal listening is allowed and
       commercial copying/transmission needs written consent. `robots.txt` allows
       all. The provider is therefore read-only, personal and non-redistributing.
-      See `NOTES.md` → "Regulamin".
+      See `docs/research-notes.md` → "Regulamin".
 - [x] Credentials live at `~/.config/radio357/credentials`, mode `600`; they were
       never typed into chat or a command line.
 
@@ -43,7 +48,7 @@ account's token, and the same flow can be repeated later without a browser.
 - [x] Verified the stream mounts and bitrates for `?s=web`, `?s=www`, `?s=patron`.
 - [x] Checked the login bundle for CAPTCHA/2FA — none present.
 
-Details and raw observations: `NOTES.md`.
+Details and raw observations: `docs/research-notes.md`.
 
 ## Phase 2 — first login (headless)
 
@@ -90,7 +95,7 @@ refresh path is proven; a full timed run is still worthwhile.
       item and no feed link on `/podcasty`. Keep looking only if it matters.
 
 **Success criteria:** endpoint × access table plus gating codes. **Met** (table in
-`NOTES.md`).
+`docs/research-notes.md`).
 
 ## Phase 5 — resolve and fetch one gated episode
 
@@ -127,7 +132,7 @@ Implementation tasks:
 
 - [x] Write the provider package (`manifest.json`, `__init__.py`, `api.py`,
       `setup_flow.py`, `helpers.py`, `strings.json`, `icon.svg`) with the mapping
-      in `NOTES.md`: programmes → `Podcast`, episodes → `PodcastEpisode`, likes →
+      in `docs/research-notes.md`: programmes → `Podcast`, episodes → `PodcastEpisode`, likes →
       library, gateway → `StreamDetails`.
 - [x] Lazy `get_stream_details`: `StreamType.HTTP` for `.mp3`,
       `StreamType.HLS` for `.m3u8`.
@@ -162,12 +167,12 @@ Tests: `test_provider_helpers.py` (13 cases, host) and `test_r357.py`
 - [x] Session file is `600`; `r357.py logout` removes it.
 - [x] No media sample remains in `/tmp/opencode`; the only MP3s there predate
       this project (validation captures).
-- [x] This plan and `NOTES.md` carry the phase 6 decision, the credential model
-      and the dead ends; `PROVIDER.md` is the implementation write-up and the
+- [x] This plan and `docs/research-notes.md` carry the phase 6 decision, the credential model
+      and the dead ends; `docs/provider-build-notes.md` is the implementation write-up and the
       deployment record.
 - [ ] Decide how to keep the built-in test copy alive: a container recreation
       removes the provider folder and the merged `en.json`. Re-run the recipe in
-      `PROVIDER.md`, or publish to the community catalog.
+      `docs/provider-build-notes.md`, or publish to the community catalog.
 
 ## Risks and stop conditions
 
